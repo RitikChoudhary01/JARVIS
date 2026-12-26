@@ -105,7 +105,22 @@ Built to understand natural voice or text objectives, perceive the live Windows 
 
 ---
 
-## Tests
+## Tests & Examples
+Run the core test suite (`31 passed` in `jarvis_core/tests/`):
 ```powershell
 pytest jarvis_core/tests/ -v
 ```
+
+Run the live API example (with `:8844` running):
+```powershell
+python examples/quick_task.py
+```
+See [`examples/README.md`](examples/README.md) for additional API and voice health examples.
+
+---
+
+## Community, Releases & License
+- **Bug Reports & Feature Requests:** Open an issue via [GitHub Issues](https://github.com/RitikChoudhary01/JARVIS/issues) using the templates in `.github/ISSUE_TEMPLATE/`.
+- **Version History & Releases:** See [`CHANGELOG.md`](CHANGELOG.md) and tagged releases (`v2.0.0`).
+- **Contributing:** Read [`CONTRIBUTING.md`](CONTRIBUTING.md) before opening a pull request.
+- **License:** Released under the [MIT License](LICENSE).
