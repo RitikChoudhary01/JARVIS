@@ -1,0 +1,625 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+// A chat thread between the user and Aria
+model Conversation {
+  id        String    @id @default(cuid())
+  title     String    @default("New conversation")
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  messages  Message[]
+}
+
+// A single chat bubble (user or assistant)
+model Message {
+  id             String       @id @default(cuid())
+  conversationId String
+  conversation   Conversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+  role           String // "user" | "assistant"
+  kind           String       @default("text") // "text" | "task" (task => content is task id ref)
+  content        String
+  createdAt      DateTime     @default(now())
+}
+
+// Durable facts Aria learns about her user - the value is SEALED:
+// AES-256-GCM ciphertext in valueEnc, the legacy `value` column stays blank.
+model Memory {
+  id             String    @id @default(cuid())
+  category       String // preference | project | task_history | knowledge (plus legacy aliases)
+  key            String
+  value          String    @default("") // legacy column - always blank once sealed
+  valueEnc       String? // base64 AES-256-GCM ciphertext
+  iv             String? // base64 nonce
+  tag            String? // base64 auth tag
+  projectId      String? // optional project isolation scope
+  dedupeHash     String? // content hash for duplicate prevention
+  confidence     Int       @default(80)
+  source         String    @default("conversation")
+  accessCount    Int       @default(0)
+  lastAccessedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([category, key])
+}
+
+// The vault's own ledger - who opened what, when, and what didn't open
+model MemoryAudit {
+  id        String   @id @default(cuid())
+  action    String // unlocked | unlock_failed | created | corrected | forgotten | passphrase_set | passphrase_changed
+  key       String? // the memory's visible label
+  detail    String?
+  createdAt DateTime @default(now())
+}
+
+// An autonomous task run by the orchestrator
+model Task {
+  id             String      @id @default(cuid())
+  conversationId String?
+  title          String
+  goal           String
+  status              String      @default("pending") // pending | planning | awaiting_approval | running | verifying | recovering | pausing | paused | cancelling | completed | failed | cancelled
+  currentAction       String?
+  timeoutMs           Int         @default(120000)
+  maxRetries          Int         @default(2)
+  verificationSummary String?
+  summary             String?
+  error          String?
+  priority       Int         @default(0) // higher runs first
+  queuedAt       DateTime?
+  startedAt      DateTime?
+  pausedAt       DateTime?
+  endedAt        DateTime?
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  steps          TaskStep[]
+
+
+  @@index([status, priority])
+}
+
+// One step of an orchestrated plan
+model TaskStep {
+  id          String    @id @default(cuid())
+  taskId      String
+  task        Task      @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  index       Int
+  description String
+  tool        String?
+  params      Json?
+  status      String    @default("pending") // pending | running | done | failed | skipped | awaiting_confirmation | rejected | blocked
+  output      String?
+  level       Int       @default(1) // 1 auto, 2 needs approval, 3 protected
+  dependsOn   String? // JSON array of step indexes this step waits for ([] = independent, runs in parallel)
+  attempt     Int       @default(0)
+  startedAt   DateTime?
+  finishedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+
+  @@index([taskId, status])
+}
+
+// A researched business lead - full CRM record
+model Lead {
+  id        String   @id @default(cuid())
+  name      String
+  website   String?
+  domain    String?
+  industry  String?
+  location  String?
+  contactPerson String?
+  email     String?
+  phone     String?
+  linkedin  String?
+  bookingMethod String?
+  businessProblem String?
+  automationOpportunity String?
+  evidence  String?
+  sourceUrl String?
+  score     Int      @default(0)
+  reason    String?
+  contact   String? // legacy combined contact string
+  status    String   @default("New") // New Researching Qualified Contacted Replied Interested Meeting_Scheduled Proposal_Sent Won Lost
+  notes     String?
+  value     Float?
+  source    String   @default("research")
+  taskId    String?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  drafts    OutreachDraft[]
+}
+
+// Outgoing message drafts (email / linkedin / whatsapp / sequences) - never sent without approval
+model OutreachDraft {
+  id        String   @id @default(cuid())
+  leadId    String?
+  lead      Lead?    @relation(fields: [leadId], references: [id], onDelete: SetNull)
+  channel   String   @default("email") // email | linkedin | whatsapp
+  subject   String?
+  body      String
+  status    String   @default("awaiting_approval") // awaiting_approval | approved | sent | dismissed
+  sequenceStep Int  @default(1)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A user project (workspace repo, blueprint, milestones, deadlines)
+model Project {
+  id             String   @id @default(cuid())
+  name           String
+  description    String?
+  status         String   @default("active") // active | paused | done
+  repoPath       String?
+  blueprintPath  String?
+  blueprintText  String?
+  stack          String?
+  milestonesJson String?
+  isDefault      Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  todos          Todo[]
+}
+
+// A productivity to-do (daily planning, priorities, deadlines)
+model Todo {
+  id        String   @id @default(cuid())
+  projectId String?
+  project   Project? @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  title     String
+  notes     String?
+  priority  String   @default("medium") // low | medium | high
+  status    String   @default("todo") // todo | doing | done
+  dueAt     DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A subject Aria is teaching the user
+model LearningTopic {
+  id        String   @id @default(cuid())
+  subject   String
+  level     String   @default("beginner") // beginner | intermediate | advanced
+  status    String   @default("learning") // learning | mastered
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  lessons   LearningLesson[]
+}
+
+// One generated lesson (markdown) + optional quiz
+model LearningLesson {
+  id        String   @id @default(cuid())
+  topicId   String
+  topic     LearningTopic @relation(fields: [topicId], references: [id], onDelete: Cascade)
+  index     Int
+  title     String
+  content   String
+  quiz      String? // JSON [{question, choices, answerIndex}]
+  score     Int?
+  createdAt DateTime @default(now())
+}
+
+// A connected (or connectable) external application
+model Integration {
+  id        String   @id @default(cuid())
+  app       String   @unique
+  name      String
+  category  String   @default("work") // device | google | dev | comms | crm
+  status    String   @default("not_connected") // connected | not_connected | error
+  config    String? // JSON (credentials stored server-side, never returned raw)
+  lastSync  DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+// A configured proactive automation (morning report, weekly summary)
+model Automation {
+  id          String   @id @default(cuid())
+  key         String   @unique
+  name        String
+  description String
+  schedule    String
+  cron        String? // machine-readable spec: daily:HH:MM | weekly:D:HH:MM | interval:Hh
+  enabled     Boolean  @default(true)
+  lastRunAt   DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+// One execution of a scheduled ambient job (run history)
+model JobRun {
+  id         String    @id @default(cuid())
+  jobKey     String
+  name       String
+  status     String    @default("running") // running | completed | failed
+  summary    String?
+  detail     String?
+  durationMs Int?
+  startedAt  DateTime  @default(now())
+  finishedAt DateTime?
+}
+
+// A piece of verifiable proof behind a claim, lead or action (URL, metric, quote)
+model Evidence {
+  id         String    @id @default(cuid())
+  taskId     String?
+  leadId     String?
+  stepIndex  Int?
+  kind       String    @default("url") // url | metric | quote | file | screenshot
+  label      String
+  content    String
+  url        String?
+  status     String    @default("unverified") // unverified | verified | failed | stale
+  confidence Int       @default(70)
+  checkNote  String?
+  checkedAt  DateTime?
+  createdAt  DateTime  @default(now())
+}
+
+// The trust receipt attached to a finished task: what was proven, with what confidence
+model RunReceipt {
+  id              String   @id @default(cuid())
+  taskId          String   @unique
+  taskTitle       String
+  status          String   @default("completed")
+  stepsDone       Int      @default(0)
+  stepsFailed     Int      @default(0)
+  evidenceTotal   Int      @default(0)
+  verifiedCount   Int      @default(0)
+  unverifiedCount Int      @default(0)
+  failedCount     Int      @default(0)
+  avgConfidence   Int      @default(0)
+  durationMs      Int?
+  checks          Json? // [{name, ok, detail}]
+  builtAt         DateTime @default(now())
+}
+
+// A proactive nudge: "Aria noticed something before you did"
+model Nudge {
+  id          String    @id @default(cuid())
+  kind        String // todo | outreach | crm | task | verification | system
+  severity    String    @default("info") // info | attention | urgent
+  title       String
+  detail      String?
+  actionView  String? // View to jump to
+  actionLabel String?
+  leadId      String?
+  taskId      String?
+  dedupeKey   String    @unique
+  createdAt   DateTime  @default(now())
+  readAt      DateTime?
+  resolvedAt  DateTime?
+}
+
+// Real financial entries (no AI-generated numbers)
+model FinanceEntry {
+  id          String   @id @default(cuid())
+  kind        String // revenue | expense
+  category    String?
+  description String
+  amount      Float
+  date        DateTime @default(now())
+  leadId      String?
+  createdAt   DateTime @default(now())
+}
+
+// A generated markdown report
+model Report {
+  id        String   @id @default(cuid())
+  title     String
+  content   String
+  taskId    String?
+  createdAt DateTime @default(now())
+}
+
+// The 3-level action permission manager
+model Permission {
+  id          String   @id @default(cuid())
+  action      String   @unique
+  name        String
+  level       Int      @default(1) // 1 auto | 2 ask | 3 never
+  floor       Int      @default(1) // minimum allowed level (locked protection for 3)
+  description String
+  updatedAt   DateTime @updatedAt
+}
+
+// Activity / audit feed
+model Activity {
+  id        String   @id @default(cuid())
+  kind      String // chat | task | tool | voice | system | permission | device | crm | outreach | learning | finance | files
+  title     String
+  detail    String?
+  taskId    String?
+  leadId    String?
+  createdAt DateTime @default(now())
+}
+
+// Simple key/value app settings
+model Setting {
+  key   String @id
+  value String
+}
+
+// ================= autonomous research engine =================
+
+// One autonomous research run - the whole investigation, from objective to report
+model ResearchJob {
+  id              String    @id @default(cuid())
+  title           String
+  objective       String
+  mode            String    @default("deep") // quick | deep | expert | market | company | technical | competitive | leads
+  depth           String    @default("standard") // fast | standard | thorough
+  status          String    @default("queued") // queued | running | completed | failed | cancelled
+  stage           String    @default("understand") // understand | plan | search | investigate | verify | analyze | report | done
+  plan            String? // JSON: questions, subtopics, understanding
+  summary         String?
+  reportMd        String?
+  error           String?
+  stats           String? // JSON: counters (searches, pages, findings, tokens...)
+  dedupeKey       String
+  conversationId  String? // the talk this run was launched from (if any) - she reports back there
+  createdAt       DateTime  @default(now())
+  startedAt       DateTime?
+  endedAt         DateTime?
+  sources    ResearchSource[]
+  findings   ResearchFinding[]
+  events     ResearchEvent[]
+  notes      ResearchNote[]
+
+  @@index([status, createdAt])
+}
+
+// One investigated web source with its reliability assessment
+model ResearchSource {
+  id               String   @id @default(cuid())
+  jobId            String
+  job              ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  title            String
+  url              String
+  domain           String
+  category         String   @default("web") // government | company | academic | industry | news | docs | community | database | web
+  publishedDate    String?
+  accessedAt       DateTime @default(now())
+  reliability      String   @default("C") // A | B | C | D
+  reliabilityScore Int      @default(55)
+  relevance        Float    @default(0)
+  status           String   @default("discovered") // discovered | reading | read | failed | skipped
+  summary          String?
+  saved            Boolean  @default(false)
+  origin           String   @default("search") // search | verification | discovery
+  round            Int      @default(1)
+  findings         ResearchFinding[]
+
+  @@index([jobId])
+  @@index([jobId, status])
+}
+
+// One extracted, citable piece of information tied to its source
+model ResearchFinding {
+  id             String   @id @default(cuid())
+  jobId          String
+  job            ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  sourceId       String?
+  source         ResearchSource? @relation(fields: [sourceId], references: [id], onDelete: SetNull)
+  kind           String   @default("fact") // fact | statistic | insight | risk | opportunity | contradiction | entity | quote
+  epistemicClass String   @default("verified_fact") // verified_fact | estimate | assumption
+  content        String
+  quote          String?
+  dateAttributed String?
+  confidence     Int      @default(60)
+  verification   String   @default("pending") // pending | verified | unverified | conflicted
+  note           String?
+  round          Int      @default(1)
+  createdAt      DateTime @default(now())
+
+  @@index([jobId])
+  @@index([jobId, kind])
+}
+
+// The real execution event stream - every line the live workspace shows
+model ResearchEvent {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  seq       Int
+  type      String // stage | op | source | finding | verification | coverage | stats | error | retry | done | note | cancelled
+  payload   String // JSON
+  createdAt DateTime @default(now())
+
+  @@unique([jobId, seq])
+  @@index([jobId, seq])
+}
+
+// Follow-up conversation about a finished report
+model ResearchNote {
+  id        String   @id @default(cuid())
+  jobId     String
+  job       ResearchJob @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  role      String // user | aria
+  content   String
+  createdAt DateTime @default(now())
+
+  @@index([jobId])
+}
+
+// A task procedure the user TAUGHT Aria - how they want a kind of work done.
+// Never personal memory; plain working knowledge she can follow and reuse.
+model Skill {
+  id          String    @id @default(cuid())
+  name        String    @unique
+  description String // when to use it / what kind of request it covers
+  steps       String // JSON array of human-written steps
+  enabled     Boolean   @default(true)
+  useCount    Int       @default(0)
+  lastUsedAt  DateTime?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+}
+
+// Semantic RAG chunk index across blueprints, past conversations, reports, and vault memories
+model RagChunk {
+  id          String   @id @default(cuid())
+  sourceType  String // memory | blueprint | conversation | report | doc
+  sourceId    String // id of Project, Conversation, Report, or Memory
+  title       String
+  content     String
+  contentHash String
+  vectorJson  String // JSON array of normalized floats (256-dim hybrid semantic vector)
+  metadata    String? // JSON: { projectId, category, milestone }
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([sourceType, sourceId])
+  @@index([contentHash])
+}
+
+// Registered Model Context Protocol (MCP) servers (stdio or HTTP/SSE)
+model McpServer {
+  id              String    @id @default(cuid())
+  name            String    @unique // slug identifier e.g. "workspace", "github", "filesystem"
+  label           String
+  transport       String    @default("stdio") // stdio | http
+  command         String? // for stdio e.g. "npx" or "node" or "python"
+  argsJson        String? // JSON string[]
+  envEnc          String? // AES-256-GCM sealed JSON env vars (never returned raw)
+  url             String? // for http/sse transport
+  headersEnc      String? // AES-256-GCM sealed JSON headers (never returned raw)
+  enabled         Boolean   @default(true)
+  status          String    @default("disconnected") // connected | disconnected | error
+  lastError       String?
+  toolsJson       String? // cached JSON array of discovered MCP tool schemas
+  lastConnectedAt DateTime?
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+}
+
+// ================= JARVIS platform models =================
+
+// Provider-independent AI provider configuration (credentials sealed with AES-256-GCM)
+model ProviderConfig {
+  id         String   @id @default(cuid())
+  slug       String   @unique
+  name       String
+  kind       String // azure_foundry | openai | anthropic | gemini | openai_compatible
+  baseUrl    String?
+  apiVersion String?
+  apiKeyEnc  String?
+  iv         String?
+  tag        String?
+  enabled    Boolean  @default(true)
+  modelsJson String?
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+}
+
+// Role-based model routing preferences (fast | reasoning | vision | extract | voice)
+model ModelRoute {
+  role               String   @id
+  providerId         String
+  modelId            String
+  fallbackProviderId String?
+  fallbackModelId    String?
+  temperature        Float    @default(0.3)
+  maxTokens          Int?
+  updatedAt          DateTime @updatedAt
+}
+
+// Declarative modular capability registry entry
+model Capability {
+  id            String              @id
+  name          String
+  description   String
+  version       String              @default("1.0.0")
+  category      String // os | browser | perception | research | memory | files | dev | mcp
+  permissionKey String
+  riskClass     String              @default("low") // safe | low | medium | high | critical
+  enabled       Boolean             @default(true)
+  health        String              @default("unknown") // healthy | degraded | unhealthy | unknown
+  lastCheckedAt DateTime?
+  lastError     String?
+  schemaJson    String
+  source        String              @default("builtin") // builtin | plugin | mcp
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+  testRuns      CapabilityTestRun[]
+}
+
+// Tool Laboratory test execution record for a capability
+model CapabilityTestRun {
+  id           String     @id @default(cuid())
+  capabilityId String
+  capability   Capability @relation(fields: [capabilityId], references: [id], onDelete: Cascade)
+  passed       Boolean
+  durationMs   Int
+  inputJson    String?
+  outputJson   String?
+  error        String?
+  createdAt    DateTime   @default(now())
+
+  @@index([capabilityId, createdAt])
+}
+
+// Persisted execution trace for Fast Path & LangGraph Intelligent Path runs
+model ExecutionTrace {
+  id                String   @id @default(cuid())
+  taskId            String?
+  pathMode          String   @default("intelligent") // fast | intelligent
+  goal              String
+  status            String // completed | failed | needs_user | cancelled
+  durationMs        Int
+  ttfaMs            Int?
+  modelCalls        Int      @default(0)
+  actionsUsed       Int      @default(0)
+  screenshotsSent   Int      @default(0)
+  recoveredErrors   Int      @default(0)
+  blockedInjections Int      @default(0)
+  spansJson         String
+  createdAt         DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([taskId])
+}
+
+// Persisted model routing latency, token usage, and failure telemetry
+model ModelCallMetric {
+  id           String   @id @default(cuid())
+  role         String
+  taskKind     String
+  provider     String
+  model        String
+  fallbackUsed Boolean  @default(false)
+  ok           Boolean
+  durationMs   Int
+  inputTokens  Int      @default(0)
+  outputTokens Int      @default(0)
+  errorCode    String?
+  createdAt    DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([role, ok])
+}
+
+// Self-improvement lessons learned automatically from user corrections and execution mistakes/recoveries
+model JarvisLesson {
+  id             String    @id @default(cuid())
+  domain         String    @default("general") // desktop | browser | web_ai | chat | voice | correction
+  triggerPattern String // keywords / app / site pattern
+  mistakeSummary String
+  betterRule     String
+  source         String    @default("mistake") // mistake | recovery | user_correction | manual
+  confidence     Int       @default(75)
+  hitCount       Int       @default(0)
+  enabled        Boolean   @default(true)
+  lastAppliedAt  DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  @@unique([domain, triggerPattern])
+  @@index([domain, enabled])
+}

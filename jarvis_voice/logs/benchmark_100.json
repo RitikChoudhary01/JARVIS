@@ -1,0 +1,278 @@
+{
+  "cold": {
+    "total_trials": 1,
+    "successful_trials": 1,
+    "failed_trials": 0,
+    "interrupted_trials": 0,
+    "e2e_ms": {
+      "mean": 1669.28,
+      "p50": 1669.28,
+      "p95": 1669.28,
+      "p99": 1669.28,
+      "min": 1669.28,
+      "max": 1669.28
+    },
+    "endpoint_ms": {
+      "mean": 166.44,
+      "p50": 166.44,
+      "p95": 166.44,
+      "p99": 166.44,
+      "min": 166.44,
+      "max": 166.44
+    },
+    "asr_ms": {
+      "mean": 261.06,
+      "p50": 261.06,
+      "p95": 261.06,
+      "p99": 261.06,
+      "min": 261.06,
+      "max": 261.06
+    },
+    "llm_ttft_ms": {
+      "mean": 1008.85,
+      "p50": 1008.85,
+      "p95": 1008.85,
+      "p99": 1008.85,
+      "min": 1008.85,
+      "max": 1008.85
+    },
+    "text_prep_ms": {
+      "mean": 0.77,
+      "p50": 0.77,
+      "p95": 0.77,
+      "p99": 0.77,
+      "min": 0.77,
+      "max": 0.77
+    },
+    "tts_first_byte_ms": {
+      "mean": 227.45,
+      "p50": 227.45,
+      "p95": 227.45,
+      "p99": 227.45,
+      "min": 227.45,
+      "max": 227.45
+    },
+    "playback_ms": {
+      "mean": 4.71,
+      "p50": 4.71,
+      "p95": 4.71,
+      "p99": 4.71,
+      "min": 4.71,
+      "max": 4.71
+    },
+    "barge_in_ms": {
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "min": null,
+      "max": null
+    }
+  },
+  "warm": {
+    "total_trials": 5,
+    "successful_trials": 5,
+    "failed_trials": 0,
+    "interrupted_trials": 0,
+    "e2e_ms": {
+      "mean": 1630.73,
+      "p50": 1674.35,
+      "p95": 1762.54,
+      "p99": 1773.99,
+      "min": 1346.93,
+      "max": 1776.85
+    },
+    "endpoint_ms": {
+      "mean": 159.88,
+      "p50": 165.54,
+      "p95": 166.89,
+      "p99": 167.15,
+      "min": 141.22,
+      "max": 167.22
+    },
+    "asr_ms": {
+      "mean": 243.18,
+      "p50": 252.49,
+      "p95": 271.82,
+      "p99": 272.65,
+      "min": 206.35,
+      "max": 272.86
+    },
+    "llm_ttft_ms": {
+      "mean": 913.11,
+      "p50": 965.49,
+      "p95": 1107.33,
+      "p99": 1122.23,
+      "min": 562.02,
+      "max": 1125.95
+    },
+    "text_prep_ms": {
+      "mean": 54.75,
+      "p50": 63.51,
+      "p95": 105.43,
+      "p99": 105.97,
+      "min": 0.65,
+      "max": 106.1
+    },
+    "tts_first_byte_ms": {
+      "mean": 254.71,
+      "p50": 242.17,
+      "p95": 288.35,
+      "p99": 294.61,
+      "min": 238.59,
+      "max": 296.18
+    },
+    "playback_ms": {
+      "mean": 5.1,
+      "p50": 5.1,
+      "p95": 10.38,
+      "p99": 11.0,
+      "min": 0.38,
+      "max": 11.15
+    },
+    "barge_in_ms": {
+      "mean": null,
+      "p50": null,
+      "p95": null,
+      "p99": null,
+      "min": null,
+      "max": null
+    }
+  },
+  "recognition_accuracy_pct": 100.0,
+  "resources": {
+    "avg_cpu_percent": 6.54,
+    "avg_rss_mb": 144.79,
+    "max_rss_mb": 144.88
+  },
+  "warm_trials_detail": [
+    {
+      "turn_id": "turn-0001",
+      "generation_id": 1,
+      "is_cold": false,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "What time is it in Tokyo?",
+      "assistant_text": "It's currently 11:45 AM in Tokyo.",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 159.88,
+      "asr_finalization_ms": 272.86,
+      "llm_first_token_ms": 1032.83,
+      "text_prep_ms": 0.75,
+      "tts_first_audio_ms": 238.59,
+      "playback_buffer_ms": 0.38,
+      "total_e2e_ms": 1705.28,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 237.0,
+      "sdk_tts_network_ms": 119.0
+    },
+    {
+      "turn_id": "turn-0002",
+      "generation_id": 2,
+      "is_cold": false,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "Say hello in 3 words.",
+      "assistant_text": "Hello, how are you?",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 141.22,
+      "asr_finalization_ms": 206.35,
+      "llm_first_token_ms": 965.49,
+      "text_prep_ms": 63.51,
+      "tts_first_audio_ms": 296.18,
+      "playback_buffer_ms": 1.61,
+      "total_e2e_ms": 1674.35,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 295.0,
+      "sdk_tts_network_ms": 128.0
+    },
+    {
+      "turn_id": "turn-0003",
+      "generation_id": 3,
+      "is_cold": false,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "What is the capital of Japan?",
+      "assistant_text": "The capital of Japan is Tokyo.",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 167.22,
+      "asr_finalization_ms": 267.67,
+      "llm_first_token_ms": 562.02,
+      "text_prep_ms": 102.75,
+      "tts_first_audio_ms": 242.17,
+      "playback_buffer_ms": 5.1,
+      "total_e2e_ms": 1346.93,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 241.0,
+      "sdk_tts_network_ms": 122.0
+    },
+    {
+      "turn_id": "turn-0004",
+      "generation_id": 4,
+      "is_cold": false,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "Give me a quick motivational quote.",
+      "assistant_text": "Believe in yourself and all that you are.",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 165.56,
+      "asr_finalization_ms": 216.51,
+      "llm_first_token_ms": 1125.95,
+      "text_prep_ms": 0.65,
+      "tts_first_audio_ms": 257.04,
+      "playback_buffer_ms": 11.15,
+      "total_e2e_ms": 1776.85,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 255.0,
+      "sdk_tts_network_ms": 147.0
+    },
+    {
+      "turn_id": "turn-0005",
+      "generation_id": 5,
+      "is_cold": false,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "How many planets are in our solar system?",
+      "assistant_text": "There are eight planets in our solar system.",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 165.54,
+      "asr_finalization_ms": 252.49,
+      "llm_first_token_ms": 879.26,
+      "text_prep_ms": 106.1,
+      "tts_first_audio_ms": 239.55,
+      "playback_buffer_ms": 7.28,
+      "total_e2e_ms": 1650.22,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 239.0,
+      "sdk_tts_network_ms": 133.0
+    }
+  ],
+  "cold_trials_detail": [
+    {
+      "turn_id": "turn-0001",
+      "generation_id": 1,
+      "is_cold": true,
+      "interrupted": false,
+      "failed": false,
+      "error": "",
+      "user_text": "What time is it in Tokyo?",
+      "assistant_text": "It's currently 1:27 AM in Tokyo.",
+      "speculative_hit": false,
+      "endpoint_detection_ms": 166.44,
+      "asr_finalization_ms": 261.06,
+      "llm_first_token_ms": 1008.85,
+      "text_prep_ms": 0.77,
+      "tts_first_audio_ms": 227.45,
+      "playback_buffer_ms": 4.71,
+      "total_e2e_ms": 1669.28,
+      "barge_in_ms": null,
+      "sdk_tts_first_byte_ms": 225.0,
+      "sdk_tts_network_ms": 120.0
+    }
+  ]
+}
